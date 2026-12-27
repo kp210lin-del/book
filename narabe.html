@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex,nofollow">
+<title>極限早繰り銀 棋譜ならべ</title>
+<style>
+:root{--bg:#1f2430;--panel:#2a3140;--ink:#eef2f7;--sub:#9aa7bd;--accent:#e0853a;--board:#e8c479;--grid:#7a5a22;--cell:40px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  -webkit-text-size-adjust:100%;touch-action:manipulation}
+body.play{overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button,a.btn{font-family:inherit;font-size:16px;font-weight:700;color:var(--ink);background:#39414f;border:1px solid #000;
+  border-radius:10px;min-height:44px;padding:8px 12px;cursor:pointer;text-decoration:none;text-align:center}
+button.on{background:var(--accent);color:#1b1b1b}
+button:disabled{opacity:.4}
+
+/* 一覧 */
+#list{display:none;max-width:860px;margin:0 auto;padding:12px}
+body:not(.play) #list{display:block}
+#list h1{font-size:22px;margin:8px 0}
+#list h2{font-size:17px;margin:22px 0 8px;border-left:5px solid var(--accent);padding-left:8px}
+#list h3{font-size:14px;color:var(--sub);margin:16px 0 6px;font-weight:600}
+#list .g{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;background:var(--panel);border:1px solid #000;
+  border-radius:10px;padding:11px 12px;margin-bottom:6px;color:var(--ink);text-decoration:none;font-size:16px}
+#list .g b{min-width:5.5em}
+#list .g span{color:var(--sub);font-size:14px}
+#list .g .warn{color:#ffb36b}
+#list .g .t{flex-basis:100%;font-size:13px}
+
+/* 盤 */
+#wrap{display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100vh;height:100dvh;padding:4px}
+body.play #wrap{display:flex}
+#bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+#count{min-width:6em;text-align:center;color:var(--sub);font-size:15px}
+#play{display:flex;flex-direction:column;gap:4px;align-items:center}
+body.land #wrap{flex-direction:row;gap:12px}
+body.land #bar{flex-direction:column;align-items:stretch;width:112px;flex:0 0 auto}
+body.land #bar button,body.land #bar a{min-height:40px;padding:6px 8px}
+.hand,#slider,#info{width:calc(var(--cell)*9 + 14px)}
+.hand{display:flex;gap:6px;align-items:center;height:calc(var(--cell)*.95);
+  background:var(--panel);border:1px solid #000;border-radius:8px;padding:0 8px;overflow:hidden}
+.hand button{position:relative;background:var(--board);color:#111;min-height:0;height:calc(var(--cell)*.84);
+  min-width:calc(var(--cell)*.84);padding:0 4px;font-size:calc(var(--cell)*.55);
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+.hand button small{font-size:calc(var(--cell)*.26);margin-left:1px}
+.hand button.sel{background:#f3a764;box-shadow:0 0 0 3px var(--accent)}
+.hand button.ans{background:#8fd673}
+.hand button.best{background:#86c5f5}
+#boardwrap{position:relative}
+#board{display:grid;grid-template-columns:repeat(9,var(--cell));grid-template-rows:repeat(9,var(--cell));gap:1px;
+  background:var(--grid);border:3px solid var(--grid);box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.cell{position:relative;background:var(--board);display:flex;align-items:center;justify-content:center;color:#111;
+  font-size:calc(var(--cell)*.76);line-height:1;font-weight:600;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;cursor:pointer}
+.cell.prom{color:#b01818}
+.cell .top{display:inline-block;transform:rotate(180deg)}
+.cell.last{background:#f0bf7e}
+.cell.best{background:#86c5f5}
+.cell.sel{background:#f3a764;box-shadow:inset 0 0 0 3px var(--accent)}
+.cell.ans{background:#8fd673}
+.cell .nari{position:absolute;right:1px;top:1px;font-size:calc(var(--cell)*.26);background:#b01818;color:#fff;
+  border-radius:4px;padding:1px 3px}
+#board.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#slider{height:32px;margin:0;accent-color:var(--accent)}
+#info{height:64px;overflow:hidden;font-size:14px;line-height:1.45;color:var(--sub)}
+#info.open{background:var(--panel);border:1px solid #000;border-radius:8px;padding:2px 10px;color:var(--ink)}
+#info div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info .v{font-size:17px;font-weight:700}
+#info .s{color:var(--sub);font-size:12px}
+.box{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;flex-direction:column;gap:10px;
+  background:rgba(20,24,32,.95);border:2px solid var(--accent);border-radius:14px;padding:18px 24px;min-width:180px}
+.box button{font-size:20px;min-height:56px}
+.box b{text-align:center;font-size:22px}
+</style></head><body>
+<div id="list"></div>
+<div id="wrap">
+  <div id="bar">
+    <a class="btn" href="narabe.html">☰ 一覧</a>
+    <button id="easy">初心者</button>
+    <button id="hard">上級</button>
+    <span id="count"></span>
+    <button id="back">◀ 戻る</button>
+    <button id="next">進む ▶</button>
+    <button id="reset">最初から</button>
+    <button id="eval">評価値</button>
+  </div>
+  <div id="play">
+    <div class="hand" id="handTop"></div>
+    <div id="boardwrap">
+      <div id="board"></div>
+      <div class="box" id="promo"><button id="pyes">成る</button><button id="pno">成らず</button></div>
+      <div class="box" id="fin"><b>完了</b><button id="again">もう一度</button><button id="close">盤を見る</button></div>
+    </div>
+    <div class="hand" id="handBot"></div>
+    <input type="range" id="slider" min="0" value="0" aria-label="手数">
+    <div id="info"></div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const NAME = {P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛',K:'玉','+P':'と','+L':'杏','+N':'圭','+S':'全','+B':'馬','+R':'龍'};
+const ORDER = 'RBGSNLP', FILES = 'abcdefghi';
+const AUTO_UNTIL = 20;                       // ここまでは両モードとも相手の手は自動
+let D, ME, ENGINE = '';                      // pos[n]: n手指した局面, moves[n]: 次の手, legal[n]: 合法手, ev[n]: 評価
+let n = 0, sel = null, miss = 0, timer = null, pending = null, showEval = false, hideFin = false;
+let easy = (() => { try { return localStorage.getItem('narabe_mode') !== 'hard' } catch (e) { return true } })();
+
+const turn = i => D.pos[i].split(' ')[1];
+const mine = i => turn(i) === ME || (!easy && i >= AUTO_UNTIL);   // i 手指した局面の次の手を自分で指すか
+function parse(sfen) {
+  const [board, , hand] = sfen.split(' '), cells = {}, hands = {b:{}, w:{}};
+  board.split('/').forEach((row, r) => {
+    let f = 9, pro = '';
+    for (const ch of row) {
+      if (ch === '+') { pro = '+'; continue }
+      if (/\d/.test(ch)) { f -= +ch; continue }
+      cells[f + FILES[r]] = {c: ch === ch.toUpperCase() ? 'b' : 'w', p: pro + ch.toUpperCase()};
+      f--; pro = '';
+    }
+  });
+  let num = '';
+  if (hand !== '-') for (const ch of hand) {
+    if (/\d/.test(ch)) { num += ch; continue }
+    hands[ch === ch.toUpperCase() ? 'b' : 'w'][ch.toUpperCase()] = +num || 1; num = '';
+  }
+  return {cells, hands};
+}
+const split = u => u[1] === '*' ? {drop: u[0], to: u.slice(2, 4)} : {from: u.slice(0, 2), to: u.slice(2, 4), pro: u[4] === '+'};
+const squares = () => {
+  const out = [];
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++)
+    out.push(D.flip ? (c + 1) + FILES[8 - r] : (9 - c) + FILES[r]);
+  return out;
+};
+
+function draw() {
+  const P = parse(D.pos[n]), end = D.moves.length, last = n ? split(D.moves[n - 1]) : null;
+  const ans = miss >= 2 && n < end ? split(D.moves[n]) : null;
+  const best = showEval && D.ev[n][2] ? split(D.ev[n][2]) : null;
+  const board = $('#board'); board.textContent = '';
+  for (const s of squares()) {
+    const d = document.createElement('div'), p = P.cells[s];
+    d.className = 'cell'; d.dataset.s = s;
+    if (p) {
+      const g = document.createElement('span'); g.textContent = NAME[p.p];
+      if (p.c !== ME) g.className = 'top';
+      d.appendChild(g);
+      if (p.p[0] === '+') d.classList.add('prom');
+    }
+    if (last && (last.to === s || last.from === s)) d.classList.add('last');
+    if (best && (best.to === s || best.from === s)) d.classList.add('best');
+    if (sel && sel.from === s) d.classList.add('sel');
+    if (ans && (ans.to === s || ans.from === s)) d.classList.add('ans');
+    if (ans && ans.to === s && ans.pro) { const m = document.createElement('i'); m.className = 'nari'; m.textContent = '成'; d.appendChild(m) }
+    d.onclick = () => tapSquare(s);
+    board.appendChild(d);
+  }
+  for (const [el, c] of [[$('#handTop'), ME === 'b' ? 'w' : 'b'], [$('#handBot'), ME]]) {
+    el.textContent = '';
+    for (const k of ORDER) {
+      const num = P.hands[c][k]; if (!num) continue;
+      const b = document.createElement('button'); b.textContent = NAME[k]; b.dataset.k = k; b.dataset.c = c;
+      if (num > 1) { const sm = document.createElement('small'); sm.textContent = num; b.appendChild(sm) }
+      if (best && best.drop === k && turn(n) === c) b.classList.add('best');
+      if (sel && sel.drop === k && turn(n) === c) b.classList.add('sel');
+      if (ans && ans.drop === k && turn(n) === c) b.classList.add('ans');
+      b.onclick = () => tapHand(k, c);
+      el.appendChild(b);
+    }
+  }
+  const info = $('#info'); info.textContent = ''; info.className = showEval ? 'open' : '';
+  if (showEval) {
+    const [, text, , line] = D.ev[n];
+    for (const [cls, str] of [['v', '評価値 ' + text], ['', line ? '予想手 ' + line.split(' ')[0] : '予想手 なし'],
+                              ['s', (line ? '読み筋 ' + line + '　' : '') + '（' + ENGINE + '、+はこちら有利）']]) {
+      const d = document.createElement('div'); d.className = cls; d.textContent = str; info.appendChild(d);
+    }
+  }
+  $('#count').textContent = n + ' / ' + end + '手';
+  $('#slider').value = n;
+  $('#easy').classList.toggle('on', easy); $('#hard').classList.toggle('on', !easy);
+  $('#eval').classList.toggle('on', showEval);
+  $('#back').disabled = !n; $('#next').disabled = n === end;
+  $('#fin').style.display = n === end && !hideFin ? 'flex' : 'none';
+}
+
+const waiting = () => n < D.moves.length && (mine(n) || showEval) && !pending;
+function tapHand(k, c) {
+  if (!waiting() || turn(n) !== c) return;
+  sel = sel && sel.drop === k ? null : {drop: k}; draw();
+}
+function tapSquare(s) {
+  if (!waiting()) return;
+  const P = parse(D.pos[n]), p = P.cells[s];
+  if (p && p.c === turn(n)) { sel = sel && sel.from === s ? null : {from: s}; draw(); return }
+  if (!sel) return;
+  const base = sel.drop ? sel.drop + '*' + s : sel.from + s;
+  const can = [base, base + '+'].filter(u => D.legal[n].includes(u));
+  if (!can.length) { sel = null; draw(); return }     // 指せない場所は数えない
+  if (can.length === 2) { pending = base; $('#promo').style.display = 'flex'; return }
+  attempt(can[0]);
+}
+function attempt(u) {
+  sel = null;
+  if (u === D.moves[n]) { n++; miss = 0; draw(); auto(); return }
+  miss++; draw();
+  const b = $('#board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+}
+function choose(pro) { const u = pending + (pro ? '+' : ''); pending = null; $('#promo').style.display = 'none'; attempt(u) }
+function auto() {                              // 評価値を表示している間は自動で進めない
+  clearTimeout(timer);
+  if (!showEval && n < D.moves.length && !mine(n)) timer = setTimeout(() => { n++; miss = 0; draw(); auto() }, 500);
+}
+function go(to, run = true) {
+  clearTimeout(timer); n = to; sel = null; miss = 0; pending = null; hideFin = false;
+  $('#promo').style.display = 'none'; draw(); if (run) auto();
+}
+function back() {                 // 評価値の表示中は1手、ふだんは自分が指した直前の局面まで戻る
+  let i = n - 1;
+  while (!showEval && i > 0 && !mine(i)) i--;
+  go(Math.max(i, 0));
+}
+function setMode(e) {
+  easy = e; try { localStorage.setItem('narabe_mode', e ? 'easy' : 'hard') } catch (x) {}
+  sel = null; miss = 0; draw(); auto();
+}
+function size() {
+  if (!D) return;
+  const w = innerWidth, h = innerHeight, land = w > h;
+  document.body.classList.toggle('land', land);
+  // 盤9マス + 持駒2段(0.95マスずつ) + 手数のつまみと評価値の欄。縦向きは上のボタン列の分も引く
+  const barW = land ? 132 : 8, barH = land ? 8 : ($('#bar').offsetHeight + 14);
+  const cell = Math.floor(Math.min((w - barW - 22) / 9, (h - barH - 30 - 104) / 10.9));
+  document.documentElement.style.setProperty('--cell', cell + 'px');
+}
+$('#easy').onclick = () => setMode(true); $('#hard').onclick = () => setMode(false);
+$('#back').onclick = back; $('#next').onclick = () => go(n + 1);
+$('#reset').onclick = () => go(0); $('#again').onclick = () => go(0);
+$('#close').onclick = () => { hideFin = true; draw() };
+$('#eval').onclick = () => { showEval = !showEval; sel = null; draw(); auto() };
+$('#slider').oninput = e => go(+e.target.value, false);
+$('#slider').onchange = () => auto();
+$('#pyes').onclick = () => choose(true); $('#pno').onclick = () => choose(false);
+addEventListener('resize', () => { size(); size() });
+
+function list(index) {
+  const root = $('#list');
+  const add = (tag, text, parent = root) => { const el = document.createElement(tag); el.textContent = text; parent.appendChild(el); return el };
+  const top = add('a', '☰ 本の一覧'); top.href = 'index.html'; top.className = 'btn'; top.style.display = 'inline-block';
+  add('h1', '極限早繰り銀 棋譜ならべ');
+  const item = (g, label, withTitle) => {
+    const a = add('a', ''); a.className = 'g'; a.href = '?g=' + encodeURIComponent(g.key);
+    add('b', label, a);
+    add('span', g.side + '・' + g.moves + '手' + (g.kind ? '・' + g.kind : ''), a);
+    if (g.note) add('span', '⚠ ' + g.note, a).className = 'warn';
+    if (withTitle) add('span', g.title, a).className = 't';
+  };
+  const checked = index.games.filter(g => g.order).sort((a, b) => a.order - b.order);
+  add('h2', '確認済み ' + checked.length + '局');
+  checked.forEach(g => item(g, String(g.order).padStart(2, '0') + '局', true));
+  add('h2', 'そのほかの対局 ' + (index.games.length - checked.length) + '局（自動変換・未確認）');
+  let vid = '';
+  for (const g of index.games.filter(g => !g.order)) {
+    if (g.vid !== vid) { vid = g.vid; add('h3', g.date.replace(/(\d{4})(\d\d)(\d\d)/, '$1/$2/$3') + '　' + g.title.replace('【神研究】', '')) }
+    item(g, '第' + g.no + '局', false);
+  }
+}
+async function start() {
+  const index = await (await fetch('narabe/index.json', {cache: 'no-cache'})).json();
+  ENGINE = index.engine;
+  const key = new URLSearchParams(location.search).get('g');
+  const g = index.games.find(x => x.key === key);
+  if (!g) { list(index); return }
+  D = await (await fetch('narabe/' + g.key + '.json', {cache: 'no-cache'})).json();
+  ME = D.flip ? 'w' : 'b';
+  $('#slider').max = D.moves.length;
+  document.body.classList.add('play');
+  draw(); size(); size(); auto();
+}
+start().catch(e => { $('#list').textContent = '読み込めませんでした。再読み込みしてください。(' + e.message + ')' });
+</script>
+</body></html>
