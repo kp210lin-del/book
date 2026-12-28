@@ -28,6 +28,7 @@ body:not(.play) #list{display:block}
 #list .g b{min-width:5.5em}
 #list .g span{color:var(--sub);font-size:14px}
 #list .g .warn{color:#ffb36b}
+#list .g .cat{background:var(--accent);color:#1b1b1b;font-weight:700;border-radius:6px;padding:1px 8px}
 #list .g .t{flex-basis:100%;font-size:13px}
 
 /* 盤 */
@@ -254,7 +255,8 @@ function list(index) {
   const item = (g, label, withTitle) => {
     const a = add('a', ''); a.className = 'g'; a.href = '?g=' + encodeURIComponent(g.key);
     add('b', label, a);
-    add('span', g.side + '・' + g.moves + '手' + (g.kind ? '・' + g.kind : ''), a);
+    if (g.category) add('span', g.category, a).className = 'cat';
+    add('span', g.side + '・' + g.moves + '手' + (g.kind && g.kind !== g.category ? '・' + g.kind : ''), a);
     if (g.note) add('span', '⚠ ' + g.note, a).className = 'warn';
     if (withTitle) add('span', g.title, a).className = 't';
   };
