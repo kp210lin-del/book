@@ -30,6 +30,9 @@ body:not(.play) #list{display:block}
 #list .g .warn{color:#ffb36b}
 #list .g .cat{background:var(--accent);color:#1b1b1b;font-weight:700;border-radius:6px;padding:1px 8px}
 #list .g .t{flex-basis:100%;font-size:13px}
+#list .tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#list .tags a{display:flex;align-items:center;min-height:40px;font-size:14px;padding:6px 12px}
+#list .tags a.on{background:var(--accent);color:#1b1b1b}
 
 /* 盤 */
 #wrap{display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100vh;height:100dvh;padding:4px}
@@ -79,7 +82,7 @@ body.land #bar button,body.land #bar a{min-height:40px;padding:6px 8px}
 <div id="list"></div>
 <div id="wrap">
   <div id="bar">
-    <a class="btn" href="narabe.html">☰ 一覧</a>
+    <a class="btn" id="toList" href="narabe.html">☰ 一覧</a>
     <button id="easy">初心者</button>
     <button id="hard">上級</button>
     <span id="count"></span>
@@ -247,19 +250,32 @@ $('#slider').onchange = () => auto();
 $('#pyes').onclick = () => choose(true); $('#pno').onclick = () => choose(false);
 addEventListener('resize', () => { size(); size() });
 
-function list(index) {
+function list(index, tag) {
   const root = $('#list');
   const add = (tag, text, parent = root) => { const el = document.createElement(tag); el.textContent = text; parent.appendChild(el); return el };
   const top = add('a', '☰ 本の一覧'); top.href = 'index.html'; top.className = 'btn'; top.style.display = 'inline-block';
   add('h1', '極限早繰り銀 棋譜ならべ');
   const item = (g, label, withTitle) => {
-    const a = add('a', ''); a.className = 'g'; a.href = '?g=' + encodeURIComponent(g.key);
+    const a = add('a', ''); a.className = 'g'; a.href = '?g=' + encodeURIComponent(g.key) + (tag ? '&t=' + encodeURIComponent(tag) : '');
     add('b', label, a);
-    if (g.category) add('span', g.category, a).className = 'cat';
-    add('span', g.side + '・' + g.moves + '手' + (g.kind && g.kind !== g.category ? '・' + g.kind : ''), a);
+    for (const t of g.tags) add('span', t, a).className = 'cat';
+    add('span', g.side + '・' + g.moves + '手' + (g.kind && !g.tags.includes(g.kind) ? '・' + g.kind : ''), a);
     if (g.note) add('span', '⚠ ' + g.note, a).className = 'warn';
     if (withTitle) add('span', g.title, a).className = 't';
   };
+  const nav = add('div', ''); nav.className = 'tags';
+  const chip = (name, count, value) => {
+    const a = add('a', name + ' ' + count, nav); a.className = 'btn' + (value === tag ? ' on' : '');
+    a.href = value ? '?t=' + encodeURIComponent(value) : 'narabe.html';
+  };
+  chip('すべて', index.games.length, '');
+  for (const t of index.tags) chip(t, index.games.filter(g => g.tags.includes(t)).length, t);
+  if (tag) {
+    const picked = index.games.filter(g => g.tags.includes(tag));
+    add('h2', tag + ' ' + picked.length + '局');
+    picked.forEach(g => item(g, g.order ? String(g.order).padStart(2, '0') + '局（確認済み）' : '第' + g.no + '局', true));
+    return;
+  }
   const checked = index.games.filter(g => g.order).sort((a, b) => a.order - b.order);
   add('h2', '確認済み ' + checked.length + '局');
   checked.forEach(g => item(g, String(g.order).padStart(2, '0') + '局', true));
@@ -273,9 +289,11 @@ function list(index) {
 async function start() {
   const index = await (await fetch('narabe/index.json', {cache: 'no-cache'})).json();
   ENGINE = index.engine;
-  const key = new URLSearchParams(location.search).get('g');
+  const query = new URLSearchParams(location.search), key = query.get('g');
+  const tag = index.tags.includes(query.get('t')) ? query.get('t') : '';
   const g = index.games.find(x => x.key === key);
-  if (!g) { list(index); return }
+  if (!g) { list(index, tag); return }
+  if (tag) $('#toList').href = 'narabe.html?t=' + encodeURIComponent(tag);
   D = await (await fetch('narabe/' + g.key + '.json', {cache: 'no-cache'})).json();
   ME = D.flip ? 'w' : 'b';
   $('#slider').max = D.moves.length;
