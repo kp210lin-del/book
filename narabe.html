@@ -41,8 +41,8 @@ body.play #wrap{display:flex}
 #count{min-width:6em;text-align:center;color:var(--sub);font-size:15px}
 #play{display:flex;flex-direction:column;gap:4px;align-items:center}
 body.land #wrap{flex-direction:row;gap:12px}
-body.land #bar{flex-direction:column;align-items:stretch;width:112px;flex:0 0 auto}
-body.land #bar button,body.land #bar a{min-height:40px;padding:6px 8px}
+body.land #bar{flex-direction:column;align-items:stretch;gap:3px;width:112px;flex:0 0 auto}
+body.land #bar button,body.land #bar a{min-height:30px;padding:3px 6px;font-size:14px}
 .hand,#slider,#info{width:calc(var(--cell)*9 + 14px)}
 .hand{display:flex;gap:6px;align-items:center;height:calc(var(--cell)*.95);
   background:var(--panel);border:1px solid #000;border-radius:8px;padding:0 8px;overflow:hidden}
@@ -90,6 +90,7 @@ body.land #bar button,body.land #bar a{min-height:40px;padding:6px 8px}
     <button id="next">進む ▶</button>
     <button id="reset">最初から</button>
     <button id="eval">評価値</button>
+    <button id="copy">局面コピー</button>
   </div>
   <div id="play">
     <div class="hand" id="handTop"></div>
@@ -209,16 +210,17 @@ function tapSquare(s) {
 }
 function attempt(u) {
   sel = null;
-  if (u === D.moves[n]) { n++; miss = 0; draw(); auto(); return }
+  if (u === D.moves[n]) { n++; miss = 0; clack(); draw(); auto(); return }
   miss++; draw();
   const b = $('#board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
 }
 function choose(pro) { const u = pending + (pro ? '+' : ''); pending = null; $('#promo').style.display = 'none'; attempt(u) }
 function auto() {                              // 評価値を表示している間は自動で進めない
   clearTimeout(timer);
-  if (!showEval && n < D.moves.length && !mine(n)) timer = setTimeout(() => { n++; miss = 0; draw(); auto() }, 500);
+  if (!showEval && n < D.moves.length && !mine(n)) timer = setTimeout(() => { n++; miss = 0; clack(); draw(); auto() }, 500);
 }
 function go(to, run = true) {
+  if (to === n + 1) clack();
   clearTimeout(timer); n = to; sel = null; miss = 0; pending = null; hideFin = false;
   $('#promo').style.display = 'none'; draw(); if (run) auto();
 }
@@ -230,6 +232,35 @@ function back() {                 // 評価値の表示中は1手、ふだんは
 function setMode(e) {
   easy = e; try { localStorage.setItem('narabe_mode', e ? 'easy' : 'hard') } catch (x) {}
   sel = null; miss = 0; draw(); auto();
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true } catch (e) {}
+  const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy') } catch (e) {}
+  t.remove(); return ok;
+}
+async function copyPosition() {          // ぴよ将棋の「クリップボードから読み込む」で開ける形
+  const b = $('#copy'), ok = await copyText('position sfen ' + D.pos[n]);
+  b.textContent = ok ? 'コピーした' : 'コピー失敗';
+  setTimeout(() => b.textContent = '局面コピー', 1500);
+}
+let audio = null;                        // 駒音は外部の音源を使わず、ここで作る
+function unlockAudio() {                 // ブラウザは、一度操作するまで音を出せない
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume() } catch (e) {}
+}
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, unlockAudio, true);
+function clack() {
+  if (!audio || audio.state !== 'running') return;
+  const now = audio.currentTime, len = Math.floor(audio.sampleRate * .05);
+  const buf = audio.createBuffer(1, len, audio.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * .12));
+  const noise = audio.createBufferSource(), band = audio.createBiquadFilter(), loud = audio.createGain();
+  noise.buffer = buf; band.type = 'bandpass'; band.frequency.value = 2200; band.Q.value = 1.2; loud.gain.value = .9;
+  noise.connect(band).connect(loud).connect(audio.destination); noise.start(now);
+  const thud = audio.createOscillator(), fade = audio.createGain();       // 盤に当たる低い響き
+  thud.type = 'triangle'; thud.frequency.setValueAtTime(420, now); thud.frequency.exponentialRampToValueAtTime(180, now + .05);
+  fade.gain.setValueAtTime(.35, now); fade.gain.exponentialRampToValueAtTime(.001, now + .07);
+  thud.connect(fade).connect(audio.destination); thud.start(now); thud.stop(now + .08);
 }
 function size() {
   if (!D) return;
@@ -245,6 +276,7 @@ $('#back').onclick = back; $('#next').onclick = () => go(n + 1);
 $('#reset').onclick = () => go(0); $('#again').onclick = () => go(0);
 $('#close').onclick = () => { hideFin = true; draw() };
 $('#eval').onclick = () => { showEval = !showEval; sel = null; draw(); auto() };
+$('#copy').onclick = copyPosition;
 $('#slider').oninput = e => go(+e.target.value, false);
 $('#slider').onchange = () => auto();
 $('#pyes').onclick = () => choose(true); $('#pno').onclick = () => choose(false);
