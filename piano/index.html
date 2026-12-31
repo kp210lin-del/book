@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!--pwgate--><script>
+(function(){
+var K='shogibook_pw_ok',H=100966420,d=document.documentElement;
+if(!/\.github\.io$/.test(location.hostname))return; // 家のPCから開くときは聞かない
+try{if(localStorage.getItem(K)==='1')return}catch(e){}
+var st=document.createElement('style');
+st.textContent='html.pwlock body{visibility:hidden!important}'+
+'#pwgate{position:fixed;inset:0;z-index:2147483647;background:#1b1f27;color:#e8ecf3;display:flex;align-items:center;justify-content:center;visibility:visible;font-family:sans-serif}'+
+'#pwgate form{display:flex;flex-direction:column;gap:12px;width:min(280px,80vw);text-align:center}'+
+'#pwgate input,#pwgate button{font-size:18px;padding:10px;border-radius:10px;border:1px solid #4a5263;text-align:center}'+
+'#pwgate input{background:#fff;color:#000}#pwgate button{background:#39414f;color:#e8ecf3}'+
+'#pwgate p{min-height:1.4em;margin:0;color:#ff9a9a}';
+(document.head||d).appendChild(st);
+d.classList.add('pwlock');
+var g=document.createElement('div');g.id='pwgate';
+g.innerHTML='<form><div>パスワードを入力してください</div><input type="password" inputmode="numeric" autocomplete="off" aria-label="パスワード"><button type="submit">開く</button><p></p></form>';
+['keydown','keyup','keypress'].forEach(function(t){g.addEventListener(t,function(e){e.stopPropagation()})});
+g.querySelector('form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var i=g.querySelector('input'),v=i.value.trim(),h=0x811c9dc5;
+  for(var n=0;n<v.length;n++)h=Math.imul(h^v.charCodeAt(n),0x01000193)>>>0;
+  if(h!==H){g.querySelector('p').textContent='パスワードが違います';i.value='';i.focus();return}
+  try{localStorage.setItem(K,'1')}catch(x){}
+  d.classList.remove('pwlock');g.remove();
+});
+d.appendChild(g);
+})();
+</script><!--/pwgate-->
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ピアノ練習</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="library">
+  <header class="lib-head">
+    <h1>ピアノ練習</h1>
+    <button class="midi" data-midi></button>
+  </header>
+  <ul id="songs"></ul>
+  <div class="lib-foot">
+    <label class="btn">楽譜ファイルを追加<input type="file" id="file" hidden></label>
+    <span>MusicXML（.musicxml / .xml / .mxl）に対応。この端末の中だけに保存されます</span>
+  </div>
+</main>
+
+<main id="practice" hidden>
+  <header class="bar">
+    <button id="back" aria-label="曲の一覧に戻る">‹ 曲一覧</button>
+    <div class="seg" id="mode" role="group" aria-label="練習モード">
+      <button data-v="wait">待つ</button><button data-v="tempo">テンポ</button><button data-v="demo">お手本</button>
+    </div>
+    <div class="seg" id="hand" role="group" aria-label="弾く手">
+      <button data-v="L" class="l">左手</button><button data-v="B">両手</button><button data-v="R" class="r">右手</button>
+    </div>
+    <label class="tempo"><span id="speedText"></span><input type="range" id="speed" min="30" max="120" step="5"></label>
+    <button id="loop">区間</button>
+    <button id="play" class="primary">はじめる</button>
+    <button class="midi" data-midi></button>
+    <button id="gear" aria-label="設定">設定</button>
+  </header>
+  <div id="hint" role="status"></div>
+  <section id="scroll"><div id="sheet"><div id="loopboxes"></div><div id="cursor" hidden></div><div id="svg"></div></div></section>
+  <section id="kbd" aria-label="鍵盤"></section>
+</main>
+
+<div id="fingerPop" class="pop" hidden></div>
+
+<dialog id="settings">
+  <h2>設定</h2>
+  <label class="row"><span>指番号を楽譜に出す</span><input type="checkbox" data-set="fingers"></label>
+  <label class="row"><span>鍵盤に次の音と指番号を出す</span><input type="checkbox" data-set="guide"></label>
+  <label class="row"><span>鍵盤にドレミを出す</span><input type="checkbox" data-set="names"></label>
+  <label class="row"><span>自分が弾いた音を鳴らす<small>鍵盤本体から音が出るなら、オフにします</small></span><input type="checkbox" data-set="echo"></label>
+  <label class="row"><span>片手練習のとき、もう片方を自動で鳴らす</span><input type="checkbox" data-set="accomp"></label>
+  <label class="row"><span>メトロノーム</span><input type="checkbox" data-set="click"></label>
+  <label class="row"><span>楽譜の大きさ</span><input type="range" min="35" max="85" step="5" data-set="zoom"></label>
+  <button id="resetFingers">この曲の指番号の変更をすべて戻す</button>
+  <form method="dialog"><button class="primary">閉じる</button></form>
+</dialog>
+
+<dialog id="midiInfo">
+  <h2>鍵盤の接続</h2>
+  <p id="midiText"></p>
+  <p class="last">最後に届いた音：<b id="lastNote">まだありません</b></p>
+  <form method="dialog"><button class="primary">閉じる</button></form>
+</dialog>
+
+<dialog id="result">
+  <h2 id="resTitle"></h2>
+  <p class="score"><b id="resPct"></b></p>
+  <p id="resText"></p>
+  <div id="resBad"></div>
+  <form method="dialog"><button>閉じる</button><button id="again" class="primary">もう一度</button></form>
+</dialog>
+
+<script src="vendor/verovio-toolkit-wasm.js"></script>
+<script>window.verovioReady = new Promise(function (ok) { verovio.module.onRuntimeInitialized = ok; });</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
