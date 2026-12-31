@@ -101,7 +101,16 @@ d.appendChild(g);
 </dialog>
 
 <script src="vendor/verovio-toolkit-wasm.js"></script>
-<script>window.verovioReady = new Promise(function (ok) { verovio.module.onRuntimeInitialized = ok; });</script>
+<script>
+// 準備完了の合図は、この行より先に終わっていると届かない。合図を待ちつつ、使えるかどうかも定期的に確かめる。
+window.verovioReady = new Promise(function (ok) {
+  verovio.module.onRuntimeInitialized = ok;
+  var t = setInterval(function () {
+    if (!verovio.module.HEAPU8) return;
+    try { new verovio.toolkit().getVersion(); clearInterval(t); ok(); } catch (e) {}
+  }, 150);
+});
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
