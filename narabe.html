@@ -33,6 +33,11 @@ body:not(.play) #list{display:block}
 #list .tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #list .tags a{display:flex;align-items:center;min-height:40px;font-size:14px;padding:6px 12px}
 #list .tags a.on{background:var(--accent);color:#1b1b1b}
+#list .row{display:flex;gap:6px;margin-bottom:6px}
+#list .row .g{flex:1;min-width:0;margin-bottom:0}
+#list .star{flex:0 0 48px;font-size:22px;padding:0}
+.star{color:var(--sub)}
+.star.fav{color:#ffd24a}
 
 /* 盤 */
 #wrap{display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100vh;height:100dvh;padding:4px}
@@ -43,6 +48,7 @@ body.play #wrap{display:flex}
 body.land #wrap{flex-direction:row;gap:12px}
 body.land #bar{flex-direction:column;align-items:stretch;gap:3px;width:112px;flex:0 0 auto}
 body.land #bar button,body.land #bar a{min-height:30px;padding:3px 6px;font-size:14px}
+body.land #bar .star{font-size:13px;padding:3px 0}
 .hand,#slider,#info{width:calc(var(--cell)*9 + 14px)}
 .hand{display:flex;gap:6px;align-items:center;height:calc(var(--cell)*.95);
   background:var(--panel);border:1px solid #000;border-radius:8px;padding:0 8px;overflow:hidden}
@@ -91,6 +97,7 @@ body.land #bar button,body.land #bar a{min-height:30px;padding:3px 6px;font-size
     <button id="reset">最初から</button>
     <button id="eval">評価値</button>
     <button id="copy">局面コピー</button>
+    <button id="fav" class="star"></button>
   </div>
   <div id="play">
     <div class="hand" id="handTop"></div>
@@ -282,29 +289,61 @@ $('#slider').onchange = () => auto();
 $('#pyes').onclick = () => choose(true); $('#pno').onclick = () => choose(false);
 addEventListener('resize', () => { size(); size() });
 
-function list(index, tag) {
-  const root = $('#list');
+// お気に入りはこの端末のブラウザに保存する
+const FAV_KEY = 'narabe_fav';
+function favs() { try { const v = JSON.parse(localStorage.getItem(FAV_KEY)); return Array.isArray(v) ? v : [] } catch (e) { return [] } }
+function toggleFav(key) {
+  const v = favs(), next = v.includes(key) ? v.filter(k => k !== key) : [...v, key];
+  try { localStorage.setItem(FAV_KEY, JSON.stringify(next)) } catch (e) { alert('お気に入りを保存できませんでした') }
+}
+function paintStar(b, key, label = '') {
+  const on = favs().includes(key);
+  b.textContent = (on ? '★' : '☆') + label; b.classList.toggle('fav', on);
+  b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', 'お気に入り');
+}
+
+// 絞り込み F = {t: タグ, s: '先手'か'後手', f: '1'ならお気に入りだけ}。URL に入れて、盤から戻っても残す
+function url(F, key) {
+  const q = new URLSearchParams();
+  if (key) q.set('g', key);
+  for (const k of ['t', 's', 'f']) if (F[k]) q.set(k, F[k]);
+  return 'narabe.html' + (q.toString() ? '?' + q : '');
+}
+function list(index, F) {
+  const root = $('#list'), fav = favs(); root.textContent = '';
   const add = (tag, text, parent = root) => { const el = document.createElement(tag); el.textContent = text; parent.appendChild(el); return el };
+  const pick = F => index.games.filter(g => (!F.t || g.tags.includes(F.t)) && (!F.s || g.side === F.s) && (!F.f || fav.includes(g.key)));
   const top = add('a', '☰ 本の一覧'); top.href = 'index.html'; top.className = 'btn'; top.style.display = 'inline-block';
   add('h1', '極限早繰り銀 棋譜ならべ');
   const item = (g, label, withTitle) => {
-    const a = add('a', ''); a.className = 'g'; a.href = '?g=' + encodeURIComponent(g.key) + (tag ? '&t=' + encodeURIComponent(tag) : '');
+    const row = add('div', ''); row.className = 'row';
+    const a = add('a', '', row); a.className = 'g'; a.href = url(F, g.key);
     add('b', label, a);
     for (const t of g.tags) add('span', t, a).className = 'cat';
     add('span', g.side + '・' + g.moves + '手' + (g.kind && !g.tags.includes(g.kind) ? '・' + g.kind : ''), a);
     if (g.note) add('span', '⚠ ' + g.note, a).className = 'warn';
     if (withTitle) add('span', g.title, a).className = 't';
+    const star = add('button', '', row); star.className = 'star'; paintStar(star, g.key);
+    star.onclick = () => { toggleFav(g.key); list(index, F) };
   };
-  const nav = add('div', ''); nav.className = 'tags';
-  const chip = (name, count, value) => {
-    const a = add('a', name + ' ' + count, nav); a.className = 'btn' + (value === tag ? ' on' : '');
-    a.href = value ? '?t=' + encodeURIComponent(value) : 'narabe.html';
+  const line = () => { const el = add('div', ''); el.className = 'tags'; return el };
+  const chip = (nav, name, change, on) => {          // 数は、ほかの絞り込みと合わせた局数
+    const to = {...F, ...change}, a = add('a', name + ' ' + pick(to).length, nav);
+    a.className = 'btn' + (on ? ' on' : ''); a.href = url(to);
   };
-  chip('すべて', index.games.length, '');
-  for (const t of index.tags) chip(t, index.games.filter(g => g.tags.includes(t)).length, t);
-  if (tag) {
-    const picked = index.games.filter(g => g.tags.includes(tag));
-    add('h2', tag + ' ' + picked.length + '局');
+  let nav = line();
+  chip(nav, '先後すべて', {s: ''}, !F.s);
+  for (const s of ['先手', '後手']) chip(nav, 'SugarHuu ' + s + '番', {s}, F.s === s);
+  nav = line();
+  chip(nav, '★ お気に入り', {f: '1'}, F.f);
+  if (F.f) nav.lastChild.href = url({...F, f: ''});  // もう一度押すと解除
+  nav = line();
+  chip(nav, 'すべて', {t: ''}, !F.t);
+  for (const t of index.tags) chip(nav, t, {t}, F.t === t);
+  if (F.t || F.s || F.f) {
+    const picked = pick(F);
+    add('h2', [F.f && '★ お気に入り', F.s && 'SugarHuu ' + F.s + '番', F.t].filter(Boolean).join('・') + ' ' + picked.length + '局');
+    if (!picked.length) add('p', F.f && !fav.length ? '☆を押すと、ここに並びます。' : '条件に合う対局はありません。');
     picked.forEach(g => item(g, g.order ? String(g.order).padStart(2, '0') + '局（確認済み）' : '第' + g.no + '局', true));
     return;
   }
@@ -322,10 +361,17 @@ async function start() {
   const index = await (await fetch('narabe/index.json', {cache: 'no-cache'})).json();
   ENGINE = index.engine;
   const query = new URLSearchParams(location.search), key = query.get('g');
-  const tag = index.tags.includes(query.get('t')) ? query.get('t') : '';
+  const F = {t: index.tags.includes(query.get('t')) ? query.get('t') : '',
+             s: ['先手', '後手'].includes(query.get('s')) ? query.get('s') : '', f: query.get('f') === '1' ? '1' : ''};
   const g = index.games.find(x => x.key === key);
-  if (!g) { list(index, tag); return }
-  if (tag) $('#toList').href = 'narabe.html?t=' + encodeURIComponent(tag);
+  if (!g) {
+    list(index, F);
+    addEventListener('pageshow', e => { if (e.persisted) list(index, F) });   // 盤からブラウザの「戻る」で来たとき
+    return;
+  }
+  $('#toList').href = url(F);
+  paintStar($('#fav'), g.key, ' お気に入り');
+  $('#fav').onclick = () => { toggleFav(g.key); paintStar($('#fav'), g.key, ' お気に入り') };
   D = await (await fetch('narabe/' + g.key + '.json', {cache: 'no-cache'})).json();
   ME = D.flip ? 'w' : 'b';
   $('#slider').max = D.moves.length;
